@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TURNCOAT SHEET — touch soft and their stone turns blue, hit hard and it flies</title>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; padding: 10px; background: #0a1c30; color: #eaf4ff;
+    font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB",
+      "Microsoft YaHei", "Noto Sans SC", system-ui, sans-serif; line-height: 1.55;
+  }
+  h1 { font-size: 26px; margin: 2px 0; }
+  h1 .hook { font-size: 15px; font-weight: 400; color: #bfe0ff; }
+  #counts { color: #8fd0ff; font-size: 14px; margin-bottom: 8px; }
+  .layout { display: flex; gap: 12px; align-items: flex-start; flex-wrap: wrap; }
+  .stage { flex: 1 1 720px; min-width: 320px; }
+  canvas#cv { width: 100%; height: auto; display: block; border-radius: 10px; touch-action: none; }
+  .panel {
+    flex: 0 1 300px; min-width: 260px; background: #10283f; border-radius: 10px; padding: 12px;
+  }
+  .panel label { display: block; font-size: 13px; color: #bfe0ff; margin-top: 8px; }
+  .panel input[type=range] { width: 100%; }
+  .panel select { width: 100%; padding: 6px; border-radius: 6px; margin: 4px 0 8px; }
+  button {
+    border: 0; border-radius: 8px; padding: 10px 14px; margin: 6px 6px 0 0;
+    font-size: 15px; cursor: pointer; background: #1c4d7a; color: #fff;
+  }
+  button:disabled { opacity: .45; cursor: default; }
+  #throwBtn { background: #1fae54; font-weight: 700; width: 100%; }
+  #sweepBtn { background: #b97a1c; }
+  #band {
+    height: 26px; border-radius: 6px; margin: 8px 0; position: relative; overflow: hidden;
+    background: linear-gradient(90deg, #1fae54 0 45.9%, #e8c832 45.9% 55.9%, #d63a2f 55.9% 100%);
+  }
+  #bandMark {
+    position: absolute; top: 0; width: 4px; height: 100%; background: #fff;
+    box-shadow: 0 0 0 1px #000; left: -10px;
+  }
+  #bandText { font-size: 14px; min-height: 22px; }
+  #score { font-size: 18px; font-weight: 700; }
+  #turnInfo, .small { font-size: 13px; color: #bfe0ff; }
+  #log { font-size: 13px; color: #d7ecfb; margin-top: 10px; max-height: 180px; overflow: auto; }
+  .kbd { background: #1c4d7a; border-radius: 4px; padding: 0 5px; }
+  body.shot { padding: 0; }
+  body.shot h1, body.shot #counts, body.shot .panel { display: none; }
+  body.shot .layout { display: block; }
+  body.shot .stage { min-width: 0; }
+</style>
+</head>
+<body>
+<h1>TURNCOAT SHEET <span class="hook">Touch soft — their red stone turns blue and stays. Hit hard — it flies. One touch rewrites the score, the guard, and the next shot.</span></h1>
+<div id="counts"></div>
+<div class="layout">
+  <div class="stage"><canvas id="cv" width="1280" height="480"></canvas></div>
+  <div class="panel">
+    <div id="score"></div>
+    <div id="turnInfo"></div>
+    <h3>Aim the stone</h3>
+    <label>Line (drag on ice, or ← →)</label>
+    <input id="angle" type="range" min="-140" max="140" value="-30">
+    <label>Weight / power (↑ ↓)</label>
+    <input id="power" type="range" min="60" max="420" value="187">
+    <label>Curl spin (Q / E)</label>
+    <input id="spin" type="range" min="-100" max="100" value="35">
+    <div id="band"><div id="bandMark"></div></div>
+    <div id="bandText"></div>
+    <button id="throwBtn">▶ Throw stone (Space)</button>
+    <button id="sweepBtn">🧹 Sweep! hold / S</button>
+    <button id="fastBtn">⏩ Fast-forward</button>
+    <h3>Match setup</h3>
+    <label>Rink</label>
+    <select id="rinkSel"></select>
+    <label>Opponent skip</label>
+    <select id="skipSel"></select>
+    <label>Mode</label>
+    <select id="modeSel"></select>
+    <button id="newBtn">↻ New match</button>
+    <button id="codexBtn">📖 Codex / rinks &amp; skips</button>
+    <div class="small">Keys: <span class="kbd">←→</span> line · <span class="kbd">↑↓</span> weight · <span class="kbd">Q/E</span> curl · <span class="kbd">Space</span> throw · <span class="kbd">S</span> sweep · <span class="kbd">N</span> mute</div>
+    <div id="log"></div>
+  </div>
+</div>
+<script type="module" src="./src/boot-turncoat-sheet.js"></script>
+</body>
+</html>

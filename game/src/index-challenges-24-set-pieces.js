@@ -1,0 +1,25 @@
+// Aggregator: importing this module registers all 24 turncoat challenge set pieces.
+import './challenge-01-steal-the-button.js';
+import './challenge-02-guard-conversion.js';
+import './challenge-03-double-turncoat.js';
+import './challenge-04-button-siege.js';
+import './challenge-05-quiet-defection.js';
+import './challenge-06-corner-seduction.js';
+import './challenge-07-hammer-bribe.js';
+import './challenge-08-split-loyalty.js';
+import './challenge-09-hidden-traitor.js';
+import './challenge-10-double-agent-ring.js';
+import './challenge-11-freeze-the-loyalist.js';
+import './challenge-12-edge-of-allegiance.js';
+import './challenge-13-back-door-betrayal.js';
+import './challenge-14-guardhouse-coup.js';
+import './challenge-15-triple-turncoat.js';
+import './challenge-16-frozen-heart.js';
+import './challenge-17-corner-plot.js';
+import './challenge-18-last-stone-loyalty.js';
+import './challenge-19-silent-majority.js';
+import './challenge-20-inner-circle.js';
+import './challenge-21-ring-of-traitors.js';
+import './challenge-22-button-usurper.js';
+import './challenge-23-perfect-defection.js';
+import './challenge-24-turncoat-crown.js';

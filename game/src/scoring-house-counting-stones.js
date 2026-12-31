@@ -1,13 +1,12 @@
-// Real curling scoring: only the team owning the stone closest to the button
-// scores, one point per stone closer than the opponent's best. A converted
-// stone keeps its exact position, so one soft touch can swing two points —
-// theirs stops counting and yours starts, in the same spot.
-import { HOUSE, STONE_R } from './constants-convert-threshold-78.js';
+// Curling scoring: only the team with the closest stone counts, one point
+// per stone closer than the opponent's best. A convert can flip all of it
+// without a single stone leaving the house.
+import { HOUSE, STONE_R } from './constants-convert-threshold-88.js';
 
 export function houseStones(list) {
   return list
-    .filter(s => Math.hypot(s.x - HOUSE.x, s.y - HOUSE.y) <= HOUSE.r + STONE_R)
-    .map(s => ({ s, d: Math.hypot(s.x - HOUSE.x, s.y - HOUSE.y) }))
+    .filter((s) => Math.hypot(s.x - HOUSE.x, s.y - HOUSE.y) <= HOUSE.r + STONE_R)
+    .map((s) => ({ s, d: Math.hypot(s.x - HOUSE.x, s.y - HOUSE.y) }))
     .sort((a, b) => a.d - b.d);
 }
 
@@ -23,7 +22,8 @@ export function endScore(list) {
   return { team, points: pts };
 }
 
-// Positional value the AI maximises: counting stones dominate, then proximity.
+// Positional value used by the rival skip's search: current count dominates,
+// then proximity of every stone in the house.
 export function shotValue(list, team) {
   const sc = endScore(list);
   let v = 0;

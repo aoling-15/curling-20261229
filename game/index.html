@@ -1,87 +1,63 @@
-<!doctype html>
-<html lang="en">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>TURNCOAT SHEET — touch soft and their stone turns blue, hit hard and it flies</title>
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><circle cx='50' cy='50' r='42' fill='%231c7fe0'/><circle cx='50' cy='50' r='20' fill='white'/></svg>">
+<title>TURNCOAT SHEET: touch soft and their stone turns your colour, hit hard and it flies — 12 rinks, 12 skips, 24 challenges</title>
 <style>
-  * { box-sizing: border-box; }
-  body {
-    margin: 0; padding: 10px; background: #0a1c30; color: #eaf4ff;
-    font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB",
-      "Microsoft YaHei", "Noto Sans SC", system-ui, sans-serif; line-height: 1.55;
-  }
-  h1 { font-size: 26px; margin: 2px 0; }
-  h1 .hook { font-size: 15px; font-weight: 400; color: #bfe0ff; }
-  #counts { color: #8fd0ff; font-size: 14px; margin-bottom: 8px; }
-  .layout { display: flex; gap: 12px; align-items: flex-start; flex-wrap: wrap; }
-  .stage { flex: 1 1 720px; min-width: 320px; }
-  canvas#cv { width: 100%; height: auto; display: block; border-radius: 10px; touch-action: none; }
-  .panel {
-    flex: 0 1 300px; min-width: 260px; background: #10283f; border-radius: 10px; padding: 12px;
-  }
-  .panel label { display: block; font-size: 13px; color: #bfe0ff; margin-top: 8px; }
-  .panel input[type=range] { width: 100%; }
-  .panel select { width: 100%; padding: 6px; border-radius: 6px; margin: 4px 0 8px; }
-  button {
-    border: 0; border-radius: 8px; padding: 10px 14px; margin: 6px 6px 0 0;
-    font-size: 15px; cursor: pointer; background: #1c4d7a; color: #fff;
-  }
-  button:disabled { opacity: .45; cursor: default; }
-  #throwBtn { background: #1fae54; font-weight: 700; width: 100%; }
-  #sweepBtn { background: #b97a1c; }
-  #band {
-    height: 26px; border-radius: 6px; margin: 8px 0; position: relative; overflow: hidden;
-    background: linear-gradient(90deg, #1fae54 0 45.9%, #e8c832 45.9% 55.9%, #d63a2f 55.9% 100%);
-  }
-  #bandMark {
-    position: absolute; top: 0; width: 4px; height: 100%; background: #fff;
-    box-shadow: 0 0 0 1px #000; left: -10px;
-  }
-  #bandText { font-size: 14px; min-height: 22px; }
-  #score { font-size: 18px; font-weight: 700; }
-  #turnInfo, .small { font-size: 13px; color: #bfe0ff; }
-  #log { font-size: 13px; color: #d7ecfb; margin-top: 10px; max-height: 180px; overflow: auto; }
-  .kbd { background: #1c4d7a; border-radius: 4px; padding: 0 5px; }
-  body.shot { padding: 0; }
-  body.shot h1, body.shot #counts, body.shot .panel { display: none; }
-  body.shot .layout { display: block; }
-  body.shot .stage { min-width: 0; }
-</style>
-</head>
-<body>
-<h1>TURNCOAT SHEET <span class="hook">Touch soft — their red stone turns blue and stays. Hit hard — it flies. One touch rewrites the score, the guard, and the next shot.</span></h1>
+*{box-sizing:border-box}body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans SC","Source Han Sans SC",system-ui,sans-serif;background:#0b1622;color:#eaf4ff;line-height:1.55;-webkit-font-smoothing:antialiased}
+header{padding:8px 14px 4px;display:flex;flex-wrap:wrap;gap:8px;align-items:baseline}
+h1{font-size:22px;margin:0;letter-spacing:.5px}h1 .blue{color:#57b6ff}h1 .red{color:#ff6b6b}
+.hook{font-size:14px;color:#bfe0ff}
+#counts{padding:2px 14px 8px;font-size:13px;color:#8fd0ff;font-weight:600}
+#wrap{display:flex;gap:10px;padding:0 12px 12px;flex-wrap:wrap}
+#stage{flex:1 1 760px;min-width:320px}
+canvas{width:100%;height:auto;display:block;background:#dceefb;border-radius:10px;touch-action:none}
+#side{flex:0 1 300px;min-width:260px;background:#12263c;border-radius:10px;padding:12px}
+#side h2{font-size:15px;margin:4px 0 8px}
+select{width:100%}button,select{background:#1d4e79;color:#fff;border:1px solid #57b6ff;border-radius:8px;padding:8px 12px;font-size:14px;cursor:pointer;margin:3px 2px}
+button:hover{background:#2a6aa5}button:disabled{opacity:.45;cursor:default}
+button.big{font-size:17px;padding:12px 18px;background:#0e7a3d;border-color:#4be38a;width:100%}
+#sweepBtn{background:#7a4d0e;border-color:#ffb84d}
+label{font-size:13px;color:#bfe0ff;display:block;margin-top:8px}
+input[type=range]{width:100%}
+#band{height:26px;border-radius:6px;margin:8px 0;position:relative;background:linear-gradient(90deg,#1fae54 0 51.8%,#e8c832 51.8% 61.8%,#d63a2f 61.8% 100%);overflow:hidden}
+#bandMark{position:absolute;top:0;bottom:0;width:4px;background:#fff;box-shadow:0 0 4px #000;left:0}
+#bandText{font-size:14px;font-weight:700;min-height:20px}
+#log{font-size:13px;color:#cfe8ff;max-height:150px;overflow:auto;background:#0b1c2e;border-radius:8px;padding:8px;margin-top:8px}
+#score{font-size:16px;font-weight:700}
+.small{font-size:12px;color:#9fc6e8}
+details{margin-top:10px;background:#0b1c2e;border-radius:8px;padding:8px}details summary{cursor:pointer;font-weight:700;color:#8fd0ff;font-size:14px}
+.kbd{background:#0b1c2e;border:1px solid #57b6ff;border-radius:4px;padding:0 5px}
+</style></head><body>
+<header><h1>TURNCOAT <span class="blue">SHEET</span></h1>
+<div class="hook">Touch soft — their <span class="red">red</span> stone turns <span class="blue">blue</span> and stays. Hit hard — it flies. One touch rewrites the score, the guard, and the next shot.</div></header>
 <div id="counts"></div>
-<div class="layout">
-  <div class="stage"><canvas id="cv" width="1280" height="480"></canvas></div>
-  <div class="panel">
-    <div id="score"></div>
-    <div id="turnInfo"></div>
-    <h3>Aim the stone</h3>
-    <label>Line (drag on ice, or ← →)</label>
-    <input id="angle" type="range" min="-140" max="140" value="-30">
-    <label>Weight / power (↑ ↓)</label>
-    <input id="power" type="range" min="60" max="420" value="187">
-    <label>Curl spin (Q / E)</label>
-    <input id="spin" type="range" min="-100" max="100" value="35">
-    <div id="band"><div id="bandMark"></div></div>
-    <div id="bandText"></div>
-    <button id="throwBtn">▶ Throw stone (Space)</button>
-    <button id="sweepBtn">🧹 Sweep! hold / S</button>
-    <button id="fastBtn">⏩ Fast-forward</button>
-    <h3>Match setup</h3>
-    <label>Rink</label>
-    <select id="rinkSel"></select>
-    <label>Opponent skip</label>
-    <select id="skipSel"></select>
-    <label>Mode</label>
-    <select id="modeSel"></select>
-    <button id="newBtn">↻ New match</button>
-    <button id="codexBtn">📖 Codex / rinks &amp; skips</button>
-    <div class="small">Keys: <span class="kbd">←→</span> line · <span class="kbd">↑↓</span> weight · <span class="kbd">Q/E</span> curl · <span class="kbd">Space</span> throw · <span class="kbd">S</span> sweep · <span class="kbd">N</span> mute</div>
-    <div id="log"></div>
-  </div>
-</div>
+<div id="wrap">
+<div id="stage"><canvas id="cv" width="1280" height="480"></canvas></div>
+<div id="side">
+<div id="score"></div>
+<div id="turnInfo" class="small"></div>
+<h2>Aim the stone</h2>
+<label>Line (drag on ice, or ← →)</label>
+<input id="angle" type="range" min="-140" max="140" value="-30">
+<label>Weight / power (↑ ↓)</label>
+<input id="power" type="range" min="60" max="420" value="184">
+<label>Curl spin (Q / E)</label>
+<input id="spin" type="range" min="-100" max="100" value="35">
+<div id="band"><div id="bandMark"></div></div>
+<div id="bandText"></div>
+<button id="throwBtn" class="big">▶ SOFT TOUCH — CONVERT THE RED! (Space)</button>
+<button id="sweepBtn">🧹 Sweep! hold / S</button>
+<button id="fastBtn">⏩ Fast-forward</button>
+<details><summary>More: 12 rinks · 12 skips · league &amp; 24 challenges</summary>
+<h2>Match setup</h2>
+<label>Rink</label><select id="rinkSel"></select>
+<label>Opponent skip</label><select id="skipSel"></select>
+<label>Mode</label><select id="modeSel"></select>
+<button id="newBtn">↻ New match</button>
+<button id="codexBtn">📖 Codex / rinks &amp; skips</button></details>
+<div class="small">Keys: <span class="kbd">←→</span> line · <span class="kbd">↑↓</span> weight · <span class="kbd">Q/E</span> curl · <span class="kbd">Space</span> throw · <span class="kbd">S</span> sweep · <span class="kbd">N</span> mute</div>
+<div id="log"></div>
+</div></div>
 <script type="module" src="./src/boot-turncoat-sheet.js"></script>
-</body>
-</html>
+</body></html>

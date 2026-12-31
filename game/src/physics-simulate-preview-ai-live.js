@@ -1,7 +1,7 @@
-// Whole-sheet simulation on cloned stones. The aim preview, the AI skip's
-// candidate search and the convert-window self-check all run this exact
-// stepper, so a promised impact number is never a painted-on forecast.
-import { HACK, STONE_R } from './constants-convert-threshold-78.js';
+// The same step+collide pair drives three things: the aim preview the
+// player reads, the rival skip's shot search, and live play. No separate
+// "preview physics" that could lie about the convert zone.
+import { HACK, STONE_R } from './constants-convert-threshold-88.js';
 import { stepStone, stoneSpeed } from './physics-step-stone-friction-curl.js';
 import { collide } from './physics-collide-convert-or-clear.js';
 
@@ -15,10 +15,11 @@ export function launchStone(team, angleDeg, power, spin) {
 }
 
 export function simulate(list, seconds) {
-  const ss = list.map(s => ({ ...s }));
+  const ss = list.map((s) => ({ ...s }));
   const events = [];
   let firstHit = null;
-  const dt = 1 / 120, steps = Math.floor(seconds / dt);
+  const dt = 1 / 120;
+  const steps = Math.floor(seconds / dt);
   for (let i = 0; i < steps; i++) {
     let any = false;
     for (const s of ss) {
@@ -41,8 +42,10 @@ export function simulate(list, seconds) {
   return { stones: ss, events, firstHit };
 }
 
-// Dotted aim path: integrate the thrown stone alone until contact or rest.
+// Dotted aim line: trace the thrown stone until contact or rest, and report
+// the predicted first impact so the gauge can colour the zone honestly.
 export function previewPath(stones, thrower, aim) {
+  const sim = simulate([...stones, launchStone(thrower, aim.angle / 10, aim.power, aim.spin)], 14);
   const probe = launchStone(thrower, aim.angle / 10, aim.power, aim.spin);
   const path = [];
   const dt = 1 / 60;
@@ -55,6 +58,5 @@ export function previewPath(stones, thrower, aim) {
     }
     if (hit || stoneSpeed(probe) <= 0) break;
   }
-  const sim = simulate([...stones, launchStone(thrower, aim.angle / 10, aim.power, aim.spin)], 14);
-  return { path, firstHit: sim.firstHit, events: sim.events };
+  return { path, firstHit: sim.firstHit, end: sim.stones[sim.stones.length - 1] };
 }

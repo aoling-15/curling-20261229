@@ -2,42 +2,52 @@
 [![rank](https://make.fun/badge/best-curling-game-20261228-2125/aoling-15/curling-20261229/rank.svg)](https://make.fun/c/best-curling-game-20261228-2125?utm_source=github&utm_medium=readme&utm_campaign=best-curling-game-20261228-2125)
 [![reward](https://make.fun/badge/best-curling-game-20261228-2125/aoling-15/curling-20261229/reward.svg)](https://make.fun/c/best-curling-game-20261228-2125?utm_source=github&utm_medium=readme&utm_campaign=best-curling-game-20261228-2125)
 
-# TURNCOAT SHEET — touch soft and their stone turns blue, hit hard and it flies
+# TURNCOAT SHEET
 
-One verb, a chain of consequences: feather-touch an opposing stone below
-**78 px/s** and it changes team where it stands — the counting score flips,
-their guard now guards for you, the rival skip must space stones against
-your next convert, sweeping becomes a way to soften impact (not just add
-distance), and a trailing convert is a two-point swing. Hit at or above the
-threshold and ordinary takeout physics clears it instead. The aim line and
-the in-canvas impact gauge show the predicted impact in green (convert),
-yellow (near miss — a touch softer converts) or red (clear), computed by
-the same physics that resolves the throw, so the forecast is never painted on.
+Touch soft and their stone turns your colour. Hit hard and it flies.
 
-![Convert moment](screenshots/1-convert-moment-impact-gauge.jpg)
-![Full sheet](screenshots/2-full-sheet-many-stones.jpg)
-![Codex](screenshots/3-codex-12-rinks-12-skips.jpg)
-![Challenge](screenshots/4-challenge-set-piece.jpg)
+Curling with one rule changed: if your stone touches an opponent stone at an
+impact below **88 px/s**, it changes team where it stands — the counting
+score flips, their guard becomes your guard, and their next shot has to be
+replanned around a stone that used to be theirs. At or above 88 px/s it is
+ordinary takeout physics. A converted stone keeps a dashed ghost outline of
+its old colour, so the sheet always shows who stole what.
 
-## Real numbers, sampled from the data tables
+Your very first throw is set up for you: the aim is preset into the green
+zone, the banner says **SOFT TOUCH = CONVERT!**, and one press of Space
+turns the opening red stone blue. After that the sliders unlock and the
+choice is yours — feather it and convert, or smash it and clear.
 
-- **12 rinks** — friction and curl differ per sheet; default weight scales
-  with friction so the opening convert lands green on every rink.
-- **12 rival skips** — skill, aggression and convert-love differ; the AI
-  searches real physics, converts on purpose, and spaces stones in defence.
-- **24 challenge set pieces** — preset red/blue layouts with a target score.
-- **12 convert tactics, 12 achievements, 8 opening positions, 8 tips.**
-- **8 stones a side, hammer, 8-end championship** (also 4-end quick,
-  12-rink league ladder, challenge mode). Each end the non-hammer opening
-  stone waits at the house edge, so the first throw can already convert.
+## What's in the game
 
-## How to play
+- **Quick match by default** — 4 ends on Northgate Club ice against
+  Marta the Wall. One rink, one opponent, straight into the convert.
+- **12 rinks** with genuinely different friction and curl, **12 rival
+  skips** with different skill / aggression / convert-love personalities,
+  a **league ladder** across all 12 rinks, an 8-end championship, and
+  **24 challenge set pieces** — all waiting in the folded
+  "More" menu beside the sheet, plus a codex that lists every rink and
+  skip with its real numbers.
+- **One impact scale everywhere**: green 0–88 converts, yellow 88–105 is a
+  near miss, red above clears. The side-panel band, its marker and the
+  in-canvas gauge all use the same 88/170 scale, and the aim line is
+  coloured by the predicted zone before you throw.
+- **Real physics, shared**: the aim preview, the rival skip's shot search
+  and live play all run the same step/collide simulation, so the gauge
+  never lies. Skips search draw / guard / convert / takeout candidates and
+  convert on purpose when their personality says so.
+- Sweeping, curl spin, hammer rules, an opening stone at the house edge
+  each end, achievements, and a convert celebration — particles, a
+  three-note rise, a ⚡ CONVERTED! banner that names the direction
+  (RED → BLUE or BLUE → RED), and a SCORE FLIPS pulse on the count.
 
-Drag on the ice or use ←/→ line, ↑/↓ weight, Q/E curl, Space to throw.
-Hold S (or the Sweep button) while your stone slides to cut friction and
-straighten curl — sweep to soften the impact into the green band. N mutes.
-Watch the gauge: below 78 converts, 78–95 is a near miss, above clears.
+## Controls
 
-Static files under `game/`, no build step, no network requests. `main.ts`
-copies `game/` and `screenshots/` to the output directory and writes
-`dossier.json` per the make.fun kit contract.
+- **Space** throw · **← →** line · **↑ ↓** weight · **Q / E** curl spin
+- Drag on the ice to aim (direction + distance = weight)
+- Hold **S** (or the Sweep button) to sweep · **N** mute
+- Watch the gauge: below 88 converts, 88–105 is a near miss, above clears.
+
+Open `game/index.html` in a browser to play. Self-checks run at boot and
+assert the counts (12 / 12 / 24), the convert window, and that the preset
+first throw converts on every rink.

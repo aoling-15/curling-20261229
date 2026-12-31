@@ -1,15 +1,14 @@
-// TURNCOAT SHEET boot: touch soft — their red stone turns blue and stays.
-// Hit hard — it flies. One touch rewrites the score, the guard, and the next
-// shot. This module wires the registry content, physics, AI, rendering and
-// input together and runs the live loop.
+// Boot: register all content tables, set the v2 default game (quick
+// 4 ends, Northgate Club, Marta the Wall — everything else waits in the
+// folded menu), wire the HUD/AI loop, run self-checks, start rendering.
 import './index-rinks-and-skips.js';
 import './index-challenges-24-set-pieces.js';
 import './index-tactics-and-achievements.js';
 import './index-modes-openings-tips.js';
 import {
-  G, countsText, sortedRinks, sortedSkips, sortedModes,
+  G, RINKS, SKIPS, CHALLENGES, sortedRinks, sortedSkips, sortedModes,
 } from './registry-turncoat-data.js';
-import { defaultAim } from './constants-convert-threshold-78.js';
+import { CONVERT_SPEED, defaultAim } from './constants-convert-threshold-88.js';
 import { stepStone, stoneSpeed } from './physics-step-stone-friction-curl.js';
 import { collide } from './physics-collide-convert-or-clear.js';
 import { aiChoose } from './ai-skip-searches-real-physics.js';
@@ -25,46 +24,82 @@ import { wireInput } from './input-drag-sliders-keys-sweep.js';
 import { stageShot } from './shots-staging-4-screenshots.js';
 import { selfCheck } from './selfcheck-counts-window-default-aim.js';
 
-const $ = id => document.getElementById(id);
+const $ = (id) => document.getElementById(id);
 const ui = {
-  cv: $('cv'), angle: $('angle'), power: $('power'), spin: $('spin'),
-  bandMark: $('bandMark'), bandText: $('bandText'),
+  cv: $('cv'), counts: $('counts'), score: $('score'), turnInfo: $('turnInfo'),
+  angle: $('angle'), power: $('power'), spin: $('spin'),
+  band: $('band'), bandMark: $('bandMark'), bandText: $('bandText'),
   throwBtn: $('throwBtn'), sweepBtn: $('sweepBtn'), fastBtn: $('fastBtn'),
-  codexBtn: $('codexBtn'), rinkSel: $('rinkSel'), skipSel: $('skipSel'),
-  modeSel: $('modeSel'), newBtn: $('newBtn'),
+  rinkSel: $('rinkSel'), skipSel: $('skipSel'), modeSel: $('modeSel'),
+  newBtn: $('newBtn'), codexBtn: $('codexBtn'), log: $('log'),
 };
 const ctx = ui.cv.getContext('2d');
 
-G.rink = sortedRinks()[11];
-G.skip = sortedSkips()[11];
-G.aim = defaultAim(G.rink);
-$('counts').textContent = countsText() + '  |  soft touch turns them blue — hard hit clears them out';
+// ---- initial state: one rink, one opponent, quick match ----
+const rinks = sortedRinks();
+const skips = sortedSkips();
+const modes = sortedModes();
+const northgateIdx = Math.max(0, rinks.findIndex((r) => /northgate/i.test(r.name)));
+const martaIdx = Math.max(0, skips.findIndex((s) => /marta/i.test(s.name)));
+const quickMode = modes.find((m) => m.ends === 4 && !/league|challenge/i.test(m.id + m.label)) || modes[0];
 
-ui.rinkSel.innerHTML = sortedRinks()
-  .map((r, i) => '<option value="' + i + '">' + r.name + ' — ' + r.blurb + '</option>').join('');
-ui.skipSel.innerHTML = sortedSkips()
-  .map((s, i) => '<option value="' + i + '">' + s.name + ' — ' + s.blurb + '</option>').join('');
-ui.modeSel.innerHTML = sortedModes()
-  .map(m => '<option value="' + m.id + '"' + (m.id === '8' ? ' selected' : '') + '>' + m.label + '</option>').join('');
-ui.rinkSel.value = '11';
-ui.skipSel.value = '11';
+Object.assign(G, {
+  rink: rinks[northgateIdx],
+  skip: skips[martaIdx],
+  mode: quickMode ? quickMode.id : '4',
+  modeKind: 'match',
+  stones: [], trails: [], sweepMarks: [], particles: [],
+  endNum: 1, totalEnds: 4, scoreB: 0, scoreR: 0,
+  hammer: 'B', thrower: 'B', stonesLeft: { B: 8, R: 8 },
+  tutorial: true, moving: false, sweeping: false, fast: false,
+  muted: false, over: false, leagueRink: 0, challengeIdx: 0,
+  convertCount: 0, convertsThisMatch: 0, challengeClears: 0,
+  nearMissConverts: 0, rinksCleared: 0, matchesWon: 0, endsWon: 0,
+  aim: defaultAim(rinks[northgateIdx]),
+  lastConvert: null, msgLog: [], predictedImpact: null,
+  liveStone: null, codexOpen: false, unlocked: new Set(),
+});
 
-const input = wireInput(ui);
+// Counts strip: real table sizes, stated once, threshold included.
+ui.counts.textContent =
+  RINKS.length + ' rinks · ' + SKIPS.length + ' rival skips · ' +
+  CHALLENGES.length + ' challenge set pieces · 8 stones a side · convert threshold ' +
+  CONVERT_SPEED + ' px/s  |  soft touch turns them blue — hard hit clears them out';
+
+ui.rinkSel.innerHTML = rinks.map((r, i) =>
+  '<option value="' + i + '">' + r.name + ' — ' + r.blurb + '</option>').join('');
+ui.skipSel.innerHTML = skips.map((s, i) =>
+  '<option value="' + i + '">' + s.name + ' — ' + s.blurb + '</option>').join('');
+ui.modeSel.innerHTML = modes.map((m) =>
+  '<option value="' + m.id + '">' + m.label + '</option>').join('');
+ui.rinkSel.value = String(northgateIdx);
+ui.skipSel.value = String(martaIdx);
+if (quickMode) ui.modeSel.value = String(quickMode.id);
+
+function renderLog() {
+  ui.log.innerHTML = G.msgLog.map((x) => '• ' + x).join('<br>');
+}
+G.onLog = renderLog;
 
 function updateHUD() {
-  $('score').innerHTML = '🔵 You ' + G.scoreB + ' — ' + G.scoreR + ' ' + G.skip.name + ' 🔴';
-  $('turnInfo').textContent = 'End ' + G.endNum + '/' + G.totalEnds +
+  ui.score.innerHTML = '🔵 You ' + G.scoreB + ' — ' + G.scoreR + ' ' + G.skip.name + ' 🔴';
+  ui.turnInfo.textContent =
+    'End ' + G.endNum + '/' + G.totalEnds +
     ' · Hammer: ' + (G.hammer === 'B' ? 'You' : 'Rival') +
     ' · Stones left You ' + G.stonesLeft.B + ' / Rival ' + G.stonesLeft.R +
-    ' · ' + G.rink.name + ' · Converts this match: ' + G.convertsThisMatch +
+    ' · ' + G.rink.name +
+    ' · Converts this match: ' + G.convertCount +
     (G.over ? ' · MATCH OVER' : '');
   ui.throwBtn.disabled = G.moving || G.over || G.thrower !== 'B';
-  input.syncAim();
+  ui.throwBtn.textContent = G.tutorial
+    ? '▶ SOFT TOUCH — CONVERT THE RED! (Space)'
+    : '▶ Throw stone (Space)';
+  for (const el of [ui.angle, ui.power, ui.spin]) el.disabled = G.tutorial;
+  if (ui.syncAim) ui.syncAim();
 }
 
 function maybeAI() {
   if (G.over || G.moving || G.thrower !== 'R' || G.stonesLeft.R === 0) return;
-  // Clear the gauge while the rival throws: no stale player impact numbers.
   G.predictedImpact = null;
   ui.bandText.innerHTML = 'Rival throwing — impact gauge resets on your turn';
   ui.bandMark.style.left = '-10px';
@@ -77,26 +112,9 @@ function maybeAI() {
   }, 650);
 }
 
-G.onLog = lines => { $('log').innerHTML = lines.map(x => '• ' + x).join('<br>'); };
 G.onTurnChange = () => { updateHUD(); maybeAI(); };
 
-ui.rinkSel.onchange = e => {
-  G.rink = sortedRinks()[+e.target.value];
-  input.resetAimForRink();
-  G.predictedImpact = null;
-  log('Rink: ' + G.rink.name + ' (friction ' + G.rink.friction + ', curl ' + G.rink.curl + ')');
-  updateHUD();
-};
-ui.skipSel.onchange = e => {
-  G.skip = sortedSkips()[+e.target.value];
-  log('Opponent: ' + G.skip.name + ' — ' + G.skip.blurb);
-  updateHUD();
-};
-ui.modeSel.onchange = () => newMatch(ui.modeSel.value, ui.rinkSel, ui.skipSel);
-ui.newBtn.onclick = () => {
-  if (G.mode === 'challenge') G.challengeIdx++;
-  newMatch(ui.modeSel.value, ui.rinkSel, ui.skipSel);
-};
+const syncAim = wireInput(ui);
 
 function render() {
   ctx.clearRect(0, 0, 1280, 480);
@@ -105,9 +123,11 @@ function render() {
   drawAim(ctx, ui);
   for (const s of G.stones) drawStone(ctx, s);
   for (const p of G.particles) {
-    ctx.beginPath(); ctx.arc(p.x, p.y, 4, 0, 7);
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, 4, 0, 7);
     ctx.fillStyle = p.team === 'B'
-      ? 'rgba(60,170,255,' + p.life + ')' : 'rgba(255,90,80,' + p.life + ')';
+      ? 'rgba(60,170,255,' + p.life + ')'
+      : 'rgba(255,90,80,' + p.life + ')';
     ctx.fill();
   }
   drawHUD(ctx);
@@ -118,7 +138,8 @@ function frame(now) {
   const dtReal = Math.min(0.05, (now - lastT) / 1000);
   lastT = now;
   if (G.moving) {
-    const steps = G.fast ? 16 : 5, dt = 1 / 120;
+    const steps = G.fast ? 16 : 5;
+    const dt = 1 / 120;
     for (let i = 0; i < steps; i++) {
       const events = [];
       for (const s of G.stones) {
@@ -137,15 +158,14 @@ function frame(now) {
         }
       }
     }
-    if (!G.stones.some(s => stoneSpeed(s) > 0)) {
-      G.liveStone = null;
-      afterThrow(ui.rinkSel);
-    }
+    if (!G.stones.some((s) => stoneSpeed(s) > 0)) afterThrow(ui.rinkSel);
   }
   for (const s of G.stones) if (s.flip > 0) s.flip = Math.max(0, s.flip - dtReal * 1.4);
-  G.particles = G.particles.filter(p => p.life > 0);
+  G.particles = G.particles.filter((p) => p.life > 0);
   for (const p of G.particles) {
-    p.x += p.vx * dtReal; p.y += p.vy * dtReal; p.life -= dtReal * 1.2;
+    p.x += p.vx * dtReal;
+    p.y += p.vy * dtReal;
+    p.life -= dtReal * 1.2;
   }
   render();
   requestAnimationFrame(frame);
@@ -154,12 +174,11 @@ function frame(now) {
 selfCheck();
 const shotParam = new URLSearchParams(location.search).get('shot');
 if (shotParam) {
-  document.body.classList.add('shot');
-  stageShot(parseInt(shotParam, 10) || 1, ui, input.syncAim);
+  stageShot(parseInt(shotParam, 10) || 1, ui, syncAim);
 } else {
-  log('Championship vs The Turncoat. Feather-touch their reds to steal them — check the green band before you throw!');
-  newMatch('8', ui.rinkSel, ui.skipSel);
+  log('Quick match, 4 ends. First throw is set up for you: soft touch converts the red!');
+  newMatch(ui.modeSel.value, ui.rinkSel, ui.skipSel);
 }
 updateHUD();
-input.syncAim();
+syncAim();
 requestAnimationFrame(frame);

@@ -1,7 +1,6 @@
-// Curling scoring: only the team with the closest stone counts, one point
-// per stone closer than the opponent's best. A convert can flip all of it
-// without a single stone leaving the house.
-import { HOUSE, STONE_R } from './constants-convert-threshold-88.js';
+// House counting: closest stone's team scores one per stone closer than
+// the opponent's best. shotValue is the AI's board evaluation.
+import { HOUSE, STONE_R } from "./constants-convert-threshold-88.js";
 
 export function houseStones(list) {
   return list
@@ -22,8 +21,6 @@ export function endScore(list) {
   return { team, points: pts };
 }
 
-// Positional value used by the rival skip's search: current count dominates,
-// then proximity of every stone in the house.
 export function shotValue(list, team) {
   const sc = endScore(list);
   let v = 0;

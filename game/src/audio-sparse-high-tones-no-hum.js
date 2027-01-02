@@ -1,31 +1,33 @@
-// Sparse high sine tones only — no low background hum. A convert gets a
-// bright three-note rise so the flip is audible before it is read.
-import { G } from './registry-turncoat-data.js';
+// Audio: sparse high tones only, no low hum. The v3 convert celebration is
+// a five-note rising chime, one size bigger than the old three-note rise.
+import { G } from "./registry-turncoat-data.js";
 
 let AC = null;
 
-export function tone(freq, dur = 0.18, gain = 0.05) {
+export function tone(f, d = 0.18, g = 0.05) {
   if (G.muted) return;
   try {
     AC = AC || new (window.AudioContext || window.webkitAudioContext)();
     const o = AC.createOscillator();
     const gn = AC.createGain();
-    o.frequency.value = Math.max(440, freq);
-    o.type = 'sine';
-    gn.gain.setValueAtTime(gain, AC.currentTime);
-    gn.gain.exponentialRampToValueAtTime(0.0001, AC.currentTime + dur);
+    o.frequency.value = Math.max(440, f);
+    o.type = "sine";
+    gn.gain.setValueAtTime(g, AC.currentTime);
+    gn.gain.exponentialRampToValueAtTime(0.0001, AC.currentTime + d);
     o.connect(gn).connect(AC.destination);
     o.start();
-    o.stop(AC.currentTime + dur);
+    o.stop(AC.currentTime + d);
   } catch (e) { /* audio is decoration; never break the game for it */ }
 }
 
 export function convertChime() {
-  tone(990, 0.25, 0.08);
-  setTimeout(() => tone(1320, 0.3, 0.07), 90);
-  setTimeout(() => tone(1760, 0.35, 0.06), 190);
+  tone(880, 0.3, 0.1);
+  setTimeout(() => tone(1175, 0.32, 0.1), 80);
+  setTimeout(() => tone(1568, 0.36, 0.09), 170);
+  setTimeout(() => tone(2093, 0.42, 0.08), 270);
+  setTimeout(() => tone(2637, 0.5, 0.06), 390);
 }
 
-export function hitTick(impact) { tone(440 + impact, 0.08, 0.03); }
-export function throwTone(team) { tone(team === 'B' ? 660 : 520, 0.15, 0.04); }
-export function winTone() { tone(880, 0.4, 0.06); }
+export function hitTone(impact) {
+  tone(440 + impact, 0.08, 0.03);
+}

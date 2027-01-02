@@ -1,13 +1,9 @@
-// One physics step for one stone: sheet friction slows it, spin curls it
-// sideways (more curl as it slows, like real ice), sweeping cuts both.
-import { G } from './registry-turncoat-data.js';
-
-export function stoneSpeed(s) { return Math.hypot(s.vx, s.vy); }
-
-export function stepStone(s, dt, sweep) {
-  const sp = stoneSpeed(s);
+// One physics step for one stone: curl bends the line, friction eats speed.
+// Preview, AI search and live play all run this exact function, so the
+// impact gauge never lies about what a throw will do.
+export function stepStone(s, dt, sweep, rink) {
+  const sp = Math.hypot(s.vx, s.vy);
   if (sp <= 0) return;
-  const rink = G.rink || { friction: 24, curl: 12 };
   const fric = rink.friction * (sweep ? 0.45 : 1);
   const curlA = rink.curl * s.spin * (sp / 220) * (sweep ? 0.5 : 1);
   const px = -s.vy / sp;

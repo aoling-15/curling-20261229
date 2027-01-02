@@ -1,32 +1,63 @@
-// Match flow: ends, hammer, the opening stone, the forced teaching throw,
-// challenge set pieces, league progression and convert bookkeeping.
-// Default game (v2): a quick 4-end match on one rink against one skip —
-// the 12 rinks / 12 skips / league / 24 challenges live in the folded menu.
+// Game flow: ends, hammer, the opening stone, the forced teaching convert,
+// the v3 soft-touch assist on the player's first three throws, and applying
+// convert events with the enlarged v3 celebration (5-note chime, three
+// colour-diffusion shockwaves, 150 particles).
 import {
-  G, sortedRinks, sortedChallenges, sortedOpenings, sortedAchievements, sortedModes,
-} from './registry-turncoat-data.js';
-import { HOUSE, CONVERT_SPEED, GAUGE_YELLOW, defaultAim } from './constants-convert-threshold-88.js';
-import { launchStone } from './physics-simulate-preview-ai-live.js';
-import { endScore } from './scoring-house-counting-stones.js';
-import { convertChime, hitTick, throwTone, winTone } from './audio-sparse-high-tones-no-hum.js';
+  G, sortedAchievements, sortedChallenges, sortedOpenings, sortedRinks,
+} from "./registry-turncoat-data.js";
+import {
+  CONVERT_SPEED, HACK, HOUSE, defaultAimFor,
+} from "./constants-convert-threshold-88.js";
+import { launchStone, simulate } from "./physics-simulate-preview-ai-live.js";
+import { endScore } from "./scoring-house-counting-stones.js";
+import { aiChoose } from "./ai-skip-searches-real-physics.js";
+import { convertChime, hitTone, tone } from "./audio-sparse-high-tones-no-hum.js";
+
+const $ = (id) => document.getElementById(id);
 
 export function log(m) {
-  G.msgLog = G.msgLog || [];
   G.msgLog.unshift(m);
   G.msgLog = G.msgLog.slice(0, 30);
-  if (G.onLog) G.onLog();
+  $("log").innerHTML = G.msgLog.map((x) => "• " + x).join("<br>");
+  if (G.onLog) G.onLog(m);
 }
 
-function notify() { if (G.onTurnChange) G.onTurnChange(); }
+export function updateHUD() {
+  $("score").innerHTML = "🔵 You " + G.scoreB + " — " + G.scoreR + " " + G.skip.name + " 🔴";
+  $("turnInfo").textContent =
+    "End " + G.endNum + "/" + G.totalEnds +
+    " · Hammer: " + (G.hammer === "B" ? "You" : "Rival") +
+    " · Stones left You " + G.stonesLeft.B + " / Rival " + G.stonesLeft.R +
+    " · " + G.rink.name +
+    " · Converts this match: " + G.convertsThisMatch +
+    (G.over ? " · MATCH OVER" : "");
+  $("throwBtn").disabled = G.moving || G.over || G.thrower !== "B";
+  $("throwBtn").textContent = G.tutorial
+    ? "▶ SOFT TOUCH — CONVERT THE RED! (Space)"
+    : "▶ Throw stone (Space)";
+  for (const id of ["angle", "power", "spin"]) $(id).disabled = G.tutorial;
+  if (G.onTurnChange) G.onTurnChange();
+}
 
 function checkAchievements() {
-  G.unlocked = G.unlocked || new Set();
+  const metrics = {
+    converts: G.convertCount,
+    convertsInMatch: G.convertsThisMatch,
+    nearMissConverts: G.nearMissConverts,
+    challengeClears: G.challengeClears,
+    endsWon: G.endsWon,
+    matchesWon: G.matchesWon,
+    rinksCleared: G.rinksCleared,
+  };
   for (const a of sortedAchievements()) {
-    if (G.unlocked.has(a.id)) continue;
-    const value = typeof G[a.metric] === 'number' ? G[a.metric] : 0;
-    if (value >= a.threshold) {
-      G.unlocked.add(a.id);
-      log('★ Achievement: ' + a.name + ' — ' + a.desc);
+    if (G.unlocked[a.id]) continue;
+    const hit = a.metric === "softestImpact"
+      ? G.softestImpact !== null && G.softestImpact <= a.threshold
+      : (metrics[a.metric] || 0) >= a.threshold;
+    if (hit) {
+      G.unlocked[a.id] = true;
+      log("🏅 Achievement: " + a.name + " — " + a.desc);
+      tone(1568, 0.35, 0.07);
     }
   }
 }
@@ -34,16 +65,13 @@ function checkAchievements() {
 export function newEnd() {
   G.trails = [];
   G.sweepMarks = [];
-  G.lastConvert = null;
-  G.predictedImpact = null;
-  // The non-hammer team's opening stone already sits at the house edge and
-  // counts as their first thrown stone (7 left); the hammer team answers
-  // and throws last. End 1: you hold the hammer, so a RED target awaits.
+  // The non-hammer team's opening stone is already on the sheet at the house
+  // edge — it counts as their first thrown stone (7 left); the hammer team
+  // answers and throws the last stone. End 1: you hold the hammer, so a RED
+  // target awaits your teaching convert.
   const openings = sortedOpenings();
-  const off = openings.length
-    ? openings[(G.endNum - 1) % openings.length]
-    : { dx: -95, dy: 0 };
-  const openTeam = G.hammer === 'B' ? 'R' : 'B';
+  const off = openings[(G.endNum - 1) % openings.length];
+  const openTeam = G.hammer === "B" ? "R" : "B";
   G.stones = [{
     x: HOUSE.x + off.dx, y: HOUSE.y + off.dy,
     vx: 0, vy: 0, spin: 0, team: openTeam, flip: 0, opening: true,
@@ -51,143 +79,230 @@ export function newEnd() {
   G.stonesLeft = { B: 8, R: 8 };
   G.stonesLeft[openTeam] = 7;
   G.thrower = G.hammer;
-  G.aim = defaultAim(G.rink);
-  log('End ' + G.endNum + ' — ' + (openTeam === 'R' ? "rival's opening RED" : 'your opening BLUE') +
-    ' sits at the house edge (counts as their 1st stone, 7 left). Hammer: ' +
-    (G.hammer === 'B' ? 'you' : 'rival') +
-    '. Feather-touch below ' + CONVERT_SPEED + ' px/s converts; hard hit clears.');
-  notify();
+  G.aim = defaultAimFor(G.rink);
+  if (G.onSyncAim) G.onSyncAim();
+  log("End " + G.endNum + " — " +
+    (openTeam === "R" ? "rival's opening RED" : "your opening BLUE") +
+    " sits at the house edge (counts as their 1st stone, 7 left). Hammer: " +
+    (G.hammer === "B" ? "you" : "rival") +
+    ". Feather-touch below " + CONVERT_SPEED + " px/s converts; hard hit clears.");
+  updateHUD();
+  maybeAI();
 }
 
-export function setupChallenge() {
-  const challenges = sortedChallenges();
-  const c = challenges[G.challengeIdx % challenges.length];
-  G.stones = [];
-  G.scoreB = 0; G.scoreR = 0;
-  G.endNum = 1; G.totalEnds = 1;
-  G.over = false; G.tutorial = false;
-  G.lastConvert = null; G.predictedImpact = null;
-  G.trails = []; G.sweepMarks = [];
-  if (c.redSpots && c.redSpots.length) {
-    for (const p of c.redSpots) {
-      G.stones.push({ x: HOUSE.x + p.dx, y: HOUSE.y + p.dy, vx: 0, vy: 0, spin: 0, team: 'R', flip: 0 });
-    }
-  } else {
-    for (let i = 0; i < c.reds; i++) {
-      const a = i * 2.2;
-      G.stones.push({ x: HOUSE.x + Math.cos(a) * (26 + i * 17), y: HOUSE.y + Math.sin(a) * (26 + i * 17), vx: 0, vy: 0, spin: 0, team: 'R', flip: 0 });
-    }
-  }
-  if (c.blueSpots && c.blueSpots.length) {
-    for (const p of c.blueSpots) {
-      G.stones.push({ x: HOUSE.x + p.dx, y: HOUSE.y + p.dy, vx: 0, vy: 0, spin: 0, team: 'B', flip: 0 });
-    }
-  } else {
-    for (let i = 0; i < c.blues; i++) {
-      G.stones.push({ x: HOUSE.x - 70 - i * 38, y: HOUSE.y + 58 - i * 44, vx: 0, vy: 0, spin: 0, team: 'B', flip: 0 });
-    }
-  }
-  G.stonesLeft = { B: c.stones, R: 0 };
-  G.thrower = 'B';
-  G.hammer = 'B';
-  G.aim = defaultAim(G.rink);
-  log(c.name + ': score ' + c.need + ' with ' + c.stones + ' stones. Convert the reds!');
-  notify();
-}
-
-export function newMatch(modeValue, rinkSel, skipSel) {
-  G.scoreB = 0; G.scoreR = 0;
-  G.endNum = 1; G.over = false;
-  G.convertCount = 0; G.convertsThisMatch = 0;
-  G.hammer = 'B';
-  G.tutorial = true; // first throw is the forced teaching convert
-  G.mode = modeValue;
-  const mode = sortedModes().find((m) => String(m.id) === String(modeValue));
-  const kind = modeValue === 'league' || (mode && /league/i.test(mode.id + mode.label)) ? 'league'
-    : modeValue === 'challenge' || (mode && /challenge/i.test(mode.id + mode.label)) ? 'challenge'
-    : 'match';
-  G.modeKind = kind;
-  if (kind === 'league') {
+export function newMatch() {
+  G.scoreB = 0;
+  G.scoreR = 0;
+  G.endNum = 1;
+  G.over = false;
+  G.convertsThisMatch = 0;
+  G.playerThrows = 0;
+  G.hammer = "B"; // you hold hammer in end 1: red target on the sheet
+  G.tutorial = true;
+  G.mode = $("modeSel").value;
+  if (G.mode === "league") {
     G.totalEnds = 4;
     G.leagueRink = 0;
     G.rink = sortedRinks()[0];
-    if (rinkSel) rinkSel.value = '0';
-  } else if (kind === 'challenge') {
+    $("rinkSel").value = "0";
+  } else if (G.mode === "challenge") {
     G.totalEnds = 1;
     setupChallenge();
     return;
   } else {
-    G.totalEnds = mode && mode.ends ? mode.ends : (parseInt(modeValue, 10) || 4);
+    G.totalEnds = parseInt(G.mode, 10);
   }
-  log('New match on ' + G.rink.name + ' vs ' + G.skip.name + '. Soft touch turns them blue!');
+  log("New match on " + G.rink.name + " vs " + G.skip.name +
+    ". Soft touch turns them blue!");
   newEnd();
 }
 
-function finishEnd(rinkSel) {
+export function setupChallenge() {
+  const list = sortedChallenges();
+  const c = list[G.challengeIdx % list.length];
+  G.stones = [];
+  G.scoreB = 0;
+  G.scoreR = 0;
+  G.endNum = 1;
+  G.totalEnds = 1;
+  G.over = false;
+  G.tutorial = false;
+  const redSpots = c.redSpots && c.redSpots.length ? c.redSpots : null;
+  for (let i = 0; i < c.reds; i++) {
+    const spot = redSpots ? redSpots[i % redSpots.length] : null;
+    const a = i * 2.2;
+    G.stones.push({
+      x: HOUSE.x + (spot ? spot.dx : Math.cos(a) * (26 + i * 17)),
+      y: HOUSE.y + (spot ? spot.dy : Math.sin(a) * (26 + i * 17)),
+      vx: 0, vy: 0, spin: 0, team: "R", flip: 0,
+    });
+  }
+  const blueSpots = c.blueSpots && c.blueSpots.length ? c.blueSpots : null;
+  for (let i = 0; i < c.blues; i++) {
+    const spot = blueSpots ? blueSpots[i % blueSpots.length] : null;
+    G.stones.push({
+      x: HOUSE.x + (spot ? spot.dx : -70 - i * 38),
+      y: HOUSE.y + (spot ? spot.dy : 58 - i * 44),
+      vx: 0, vy: 0, spin: 0, team: "B", flip: 0,
+    });
+  }
+  G.stonesLeft = { B: c.stones, R: 0 };
+  G.thrower = "B";
+  G.hammer = "B";
+  G.aim = defaultAimFor(G.rink);
+  if (G.onSyncAim) G.onSyncAim();
+  log(c.name + ": score " + c.need + " with " + c.stones +
+    " stones. Convert the reds! " + (c.blurb || ""));
+  updateHUD();
+}
+
+function finishEnd() {
   const sc = endScore(G.stones);
-  if (sc.team === 'B') { G.scoreB += sc.points; G.hammer = 'R'; G.endsWon = (G.endsWon || 0) + 1; log('You score ' + sc.points + '!'); }
-  else if (sc.team === 'R') { G.scoreR += sc.points; G.hammer = 'B'; log(G.skip.name + ' scores ' + sc.points + '.'); }
-  else log('Blank end — no score.');
-  checkAchievements();
-  if (G.modeKind === 'challenge') {
-    const challenges = sortedChallenges();
-    const c = challenges[G.challengeIdx % challenges.length];
-    const cleared = sc.team === 'B' && sc.points >= c.need;
-    if (cleared) G.challengeClears = (G.challengeClears || 0) + 1;
-    log(cleared ? '★ Challenge cleared!' : 'Challenge missed — try again or pick New match.');
+  if (sc.team === "B") {
+    G.scoreB += sc.points;
+    G.hammer = "R";
+    G.endsWon++;
+    log("You score " + sc.points + "!");
+  } else if (sc.team === "R") {
+    G.scoreR += sc.points;
+    G.hammer = "B";
+    log(G.skip.name + " scores " + sc.points + ".");
+  } else {
+    log("Blank end — no score.");
+  }
+  if (G.mode === "challenge") {
+    const list = sortedChallenges();
+    const c = list[G.challengeIdx % list.length];
+    const cleared = sc.team === "B" && sc.points >= c.need;
+    if (cleared) G.challengeClears++;
+    log(cleared ? "★ Challenge cleared!" : "Challenge missed — try again or pick New match.");
     G.over = true;
     checkAchievements();
-    notify();
+    updateHUD();
     return;
   }
   if (G.endNum >= G.totalEnds) {
-    if (G.modeKind === 'league' && G.leagueRink < sortedRinks().length - 1) {
-      log('Rink cleared ' + G.scoreB + '–' + G.scoreR + '. Next rink…');
-      G.rinksCleared = (G.rinksCleared || 0) + 1;
+    if (G.mode === "league" && G.leagueRink < sortedRinks().length - 1) {
+      if (G.scoreB > G.scoreR) G.rinksCleared++;
+      log("Rink cleared " + G.scoreB + "–" + G.scoreR + ". Next rink…");
       G.leagueRink++;
       G.rink = sortedRinks()[G.leagueRink];
-      if (rinkSel) rinkSel.value = String(G.leagueRink);
-      G.scoreB = 0; G.scoreR = 0; G.endNum = 1;
-      G.tutorial = false;
+      $("rinkSel").value = String(G.leagueRink);
+      G.scoreB = 0;
+      G.scoreR = 0;
+      G.endNum = 1;
+      checkAchievements();
       newEnd();
       return;
     }
     G.over = true;
-    if (G.scoreB > G.scoreR) G.matchesWon = (G.matchesWon || 0) + 1;
-    log(G.scoreB > G.scoreR ? '🏆 YOU WIN ' + G.scoreB + '–' + G.scoreR + '!'
-      : G.scoreB < G.scoreR ? 'Rival wins ' + G.scoreR + '–' + G.scoreB + '.'
-      : 'Drawn match ' + G.scoreB + '–' + G.scoreR + '.');
-    winTone();
+    if (G.scoreB > G.scoreR) G.matchesWon++;
+    log(G.scoreB > G.scoreR
+      ? "🏆 YOU WIN " + G.scoreB + "–" + G.scoreR + "!"
+      : G.scoreB < G.scoreR
+        ? "Rival wins " + G.scoreR + "–" + G.scoreB + "."
+        : "Drawn match " + G.scoreB + "–" + G.scoreR + ".");
+    tone(880, 0.4, 0.06);
     checkAchievements();
-    notify();
+    updateHUD();
     return;
   }
   G.endNum++;
+  checkAchievements();
   newEnd();
 }
 
-export function afterThrow(rinkSel) {
+// v3 default-difficulty drop: on the player's first 3 throws the aim is
+// preset to a feather-convert on the nearest rival stone (real physics
+// search, impact target ~62 px/s, well under the 88 threshold) — just press
+// Space and it turns. The player can still adjust freely; assist only sets
+// the starting aim.
+export function assistAim() {
+  if (G.tutorial || G.over || G.playerThrows >= 3) return false;
+  const reds = G.stones.filter(
+    (s) => s.team === "R" && Math.hypot(s.x - HOUSE.x, s.y - HOUSE.y) < HOUSE.r + 70,
+  );
+  if (!reds.length) return false;
+  const tgt = reds.sort(
+    (a, b) => Math.hypot(a.x - HOUSE.x, a.y - HOUSE.y) -
+      Math.hypot(b.x - HOUSE.x, b.y - HOUSE.y),
+  )[0];
+  const dx = tgt.x - HACK.x;
+  const dy = tgt.y - HACK.y;
+  const dist = Math.hypot(dx, dy);
+  const baseAng = (Math.atan2(dy, dx) * 180) / Math.PI;
+  const basePow = Math.sqrt(62 * 62 + 2 * G.rink.friction * Math.max(0, dist - 30));
+  let best = null;
+  for (let da = -3; da <= 3; da += 0.5) {
+    for (const f of [0.94, 0.97, 1, 1.03]) {
+      for (const sp of [35, 0, -35]) {
+        const cand = {
+          angle: Math.round((baseAng + da) * 10),
+          power: Math.round(basePow * f),
+          spin: sp,
+        };
+        const sim = simulate(
+          [...G.stones, launchStone("B", cand.angle / 10, cand.power, cand.spin)],
+          11, G.rink,
+        );
+        const conv = sim.events.find(
+          (e) => e.type === "convert" && e.attacker.team === "B",
+        );
+        if (conv) {
+          const err = Math.abs(conv.impact - 62);
+          if (!best || err < best.err) {
+            best = { ...cand, err, impact: Math.round(conv.impact) };
+          }
+        }
+      }
+    }
+  }
+  if (!best) return false;
+  G.aim = { angle: best.angle, power: best.power, spin: best.spin };
+  if (G.onSyncAim) G.onSyncAim();
+  log("🎯 Soft-touch assist (throw " + (G.playerThrows + 1) +
+    "/3): aim preset to feather-convert at ~" + best.impact +
+    " px/s — just press Space, or adjust freely.");
+  return true;
+}
+
+export function afterThrow() {
   G.moving = false;
-  G.liveStone = null;
   G.stones = G.stones.filter((s) => s.x > -30 && s.x < 1310 && s.y > 8 && s.y < 472);
-  for (const s of G.stones) { s.vx = 0; s.vy = 0; s.moving = false; }
-  if (G.stonesLeft.B === 0 && G.stonesLeft.R === 0) { finishEnd(rinkSel); return; }
-  G.thrower = G.thrower === 'B' ? 'R' : 'B';
-  if (G.stonesLeft[G.thrower] === 0) G.thrower = G.thrower === 'B' ? 'R' : 'B';
-  notify();
+  for (const s of G.stones) { s.vx = 0; s.vy = 0; }
+  if (G.stonesLeft.B === 0 && G.stonesLeft.R === 0) { finishEnd(); return; }
+  G.thrower = G.thrower === "B" ? "R" : "B";
+  if (G.stonesLeft[G.thrower] === 0) G.thrower = G.thrower === "B" ? "R" : "B";
+  if (G.thrower === "B") assistAim();
+  updateHUD();
+  maybeAI();
+}
+
+export function maybeAI() {
+  if (G.over || G.moving || G.thrower !== "R" || G.stonesLeft.R === 0) return;
+  G.predictedImpact = null;
+  $("bandText").innerHTML = "Rival throwing — impact gauge resets on your turn";
+  $("bandMark").style.left = "-10px";
+  updateHUD();
+  setTimeout(() => {
+    if (G.over || G.moving) return;
+    const c = aiChoose();
+    log(G.skip.name + " throws…");
+    throwStone("R", c.ang, c.pw, c.sp);
+  }, 650);
 }
 
 export function throwStone(team, ang, pw, sp) {
   if (G.moving || G.over) return;
-  if (team === 'B' && G.tutorial) {
-    // Teaching throw: whatever the sliders say, the first stone is the
-    // preset soft touch into the green zone — it must convert.
-    const da = defaultAim(G.rink);
-    ang = da.angle / 10; pw = da.power; sp = da.spin;
-    G.aim = da;
+  if (team === "B" && G.tutorial) {
+    const da = defaultAimFor(G.rink);
+    ang = da.angle / 10;
+    pw = da.power;
+    sp = da.spin;
     G.tutorial = false;
-    log('Teaching throw: soft touch — watch the red stone turn BLUE!');
+    log("Teaching throw: soft touch — watch the red stone turn BLUE!");
   }
+  if (team === "B") G.playerThrows++;
   const s = launchStone(team, ang, pw, sp);
   G.stones.push(s);
   G.liveStone = s;
@@ -195,41 +310,52 @@ export function throwStone(team, ang, pw, sp) {
   G.moving = true;
   G.sweeping = false;
   G.trails.push([]);
-  throwTone(team);
-  notify();
+  tone(team === "B" ? 660 : 520, 0.15, 0.04);
+  updateHUD();
 }
 
 export function applyEvents(events) {
   for (const e of events) {
-    if (e.type === 'convert' && e.victim.team !== e.attacker.team) {
+    if (e.type === "convert" && e.victim.team !== e.attacker.team) {
       e.victim.wasTeam = e.victim.team;
       e.victim.convertImpact = Math.round(e.impact);
       e.victim.convertAt = performance.now();
       e.victim.team = e.attacker.team;
       e.victim.flip = 1;
       G.convertCount++;
-      G.convertsThisMatch = (G.convertsThisMatch || 0) + 1;
-      if (G.softestImpact === undefined || e.impact < G.softestImpact) G.softestImpact = e.impact;
+      G.convertsThisMatch++;
+      if (e.impact >= 70) G.nearMissConverts++;
+      if (G.softestImpact === null || e.impact < G.softestImpact) {
+        G.softestImpact = Math.round(e.impact);
+      }
       G.lastConvert = {
         x: e.victim.x, y: e.victim.y, t: performance.now(),
         team: e.attacker.team, impact: Math.round(e.impact),
       };
-      log('⚡ TURNCOAT! Soft touch at ' + Math.round(e.impact) + ' px/s — stone turns ' +
-        (e.attacker.team === 'B' ? 'BLUE, it\'s yours now!' : 'RED, the rival stole it!'));
+      log("⚡ TURNCOAT! Soft touch at " + Math.round(e.impact) +
+        " px/s — stone turns " +
+        (e.attacker.team === "B" ? "BLUE, it's yours now!" : "RED, the rival stole it!"));
+      // v3: convert feedback one size bigger — 5-note rising chime, colour
+      // diffusion shockwaves in the new team colour, denser particles.
       convertChime();
-      for (let i = 0; i < 64; i++) {
+      for (let i = 0; i < 3; i++) {
+        G.rings.push({
+          x: e.victim.x, y: e.victim.y,
+          t0: performance.now() + i * 160, team: e.attacker.team,
+        });
+      }
+      for (let i = 0; i < 150; i++) {
+        const a = Math.random() * Math.PI * 2;
+        const sp = 40 + Math.random() * 260;
         G.particles.push({
           x: e.victim.x, y: e.victim.y,
-          vx: (Math.random() - 0.5) * 160, vy: (Math.random() - 0.5) * 160,
-          life: 1, team: e.attacker.team,
+          vx: Math.cos(a) * sp, vy: Math.sin(a) * sp,
+          life: 1.4, team: e.attacker.team, r: 2 + Math.random() * 4,
         });
       }
       checkAchievements();
-    } else if (e.type === 'hit') {
-      if (e.impact >= CONVERT_SPEED && e.impact < GAUGE_YELLOW) {
-        G.nearMissConverts = (G.nearMissConverts || 0) + 1;
-      }
-      if (e.impact > CONVERT_SPEED) hitTick(e.impact);
+    } else if (e.type === "hit" && e.impact > CONVERT_SPEED) {
+      hitTone(e.impact);
     }
   }
 }

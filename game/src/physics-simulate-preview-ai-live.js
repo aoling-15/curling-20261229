@@ -1,12 +1,12 @@
-// The same step+collide pair drives three things: the aim preview the
-// player reads, the rival skip's shot search, and live play. No separate
-// "preview physics" that could lie about the convert zone.
-import { HACK, STONE_R } from './constants-convert-threshold-88.js';
-import { stepStone, stoneSpeed } from './physics-step-stone-friction-curl.js';
-import { collide } from './physics-collide-convert-or-clear.js';
+// Whole-throw simulation on cloned stones. The aim preview, the rival
+// skip's shot search, the soft-touch assist and the self-checks all call
+// simulate(); live play steps the same stepStone/collide pair in boot.
+import { HACK, STONE_R } from "./constants-convert-threshold-88.js";
+import { stepStone } from "./physics-step-stone-friction-curl.js";
+import { collide } from "./physics-collide-convert-or-clear.js";
 
 export function launchStone(team, angleDeg, power, spin) {
-  const a = angleDeg * Math.PI / 180;
+  const a = (angleDeg * Math.PI) / 180;
   return {
     x: HACK.x, y: HACK.y,
     vx: Math.cos(a) * power, vy: Math.sin(a) * power,
@@ -14,7 +14,7 @@ export function launchStone(team, angleDeg, power, spin) {
   };
 }
 
-export function simulate(list, seconds) {
+export function simulate(list, seconds, rink) {
   const ss = list.map((s) => ({ ...s }));
   const events = [];
   let firstHit = null;
@@ -23,8 +23,8 @@ export function simulate(list, seconds) {
   for (let i = 0; i < steps; i++) {
     let any = false;
     for (const s of ss) {
-      s.moving = stoneSpeed(s) > 0;
-      if (s.moving) { any = true; stepStone(s, dt, !!s.sweep); }
+      s.moving = Math.hypot(s.vx, s.vy) > 0;
+      if (s.moving) { any = true; stepStone(s, dt, !!s.sweep, rink); }
     }
     for (let a = 0; a < ss.length; a++) {
       for (let b = a + 1; b < ss.length; b++) {
@@ -32,7 +32,7 @@ export function simulate(list, seconds) {
         collide(ss[a], ss[b], events);
         if (!firstHit) {
           for (let e = before; e < events.length; e++) {
-            if (events[e].type === 'hit') firstHit = events[e];
+            if (events[e].type === "hit") firstHit = events[e];
           }
         }
       }
@@ -42,21 +42,24 @@ export function simulate(list, seconds) {
   return { stones: ss, events, firstHit };
 }
 
-// Dotted aim line: trace the thrown stone until contact or rest, and report
-// the predicted first impact so the gauge can colour the zone honestly.
-export function previewPath(stones, thrower, aim) {
-  const sim = simulate([...stones, launchStone(thrower, aim.angle / 10, aim.power, aim.spin)], 14);
-  const probe = launchStone(thrower, aim.angle / 10, aim.power, aim.spin);
+// Aim preview: dotted path until first contact or rest, plus the predicted
+// first impact from a full simulation (what the gauge shows).
+export function previewAim(stones, thrower, aim, rink) {
+  const sim = simulate(
+    [...stones, launchStone(thrower, aim.angle / 10, aim.power, aim.spin)],
+    14, rink,
+  );
   const path = [];
+  const probe = launchStone(thrower, aim.angle / 10, aim.power, aim.spin);
   const dt = 1 / 60;
   for (let i = 0; i < 60 * 14; i++) {
     path.push([probe.x, probe.y]);
-    stepStone(probe, dt, false);
+    stepStone(probe, dt, false, rink);
     let hit = false;
     for (const o of stones) {
       if (Math.hypot(o.x - probe.x, o.y - probe.y) < STONE_R * 2) { hit = true; break; }
     }
-    if (hit || stoneSpeed(probe) <= 0) break;
+    if (hit || Math.hypot(probe.vx, probe.vy) <= 0) break;
   }
   return { path, firstHit: sim.firstHit, end: sim.stones[sim.stones.length - 1] };
 }
